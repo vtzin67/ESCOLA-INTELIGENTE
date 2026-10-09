@@ -68,6 +68,6 @@ O projeto continua sendo uma demonstração local, sem servidor de autenticaçã
 
 A central de conflitos agora oferece **Analisar com IA** e, para a gestão, **Revisar aviso por e-mail**. As análises são apresentadas progressivamente; a aplicação de alternativas e o envio dependem de confirmação. As novas APIs exigem autorização privada da gestão e limitam os avisos a destinatários configurados no servidor.
 
-Consulte **[ATIVAR-IA.md](ATIVAR-IA.md)** para configurar OpenAI, Resend e as variáveis da Vercel, verificar entregas e rodar a API no PC. Sem essas credenciais, a interface explica o requisito ausente e os fluxos originais continuam disponíveis. O sistema mantém os dados por navegador; a integração não acrescenta sincronização entre computadores.
+Para usar Gemini, consulte **[ATIVAR-GEMINI.md](ATIVAR-GEMINI.md)**. A camada gratuita depende das condições e cotas do Google. Para usar OpenAI, consulte **[ATIVAR-IA.md](ATIVAR-IA.md)** para configurar OpenAI, Resend e as variáveis da Vercel, verificar entregas e rodar a API no PC. Sem essas credenciais, a interface explica o requisito ausente e os fluxos originais continuam disponíveis. O sistema mantém os dados por navegador; a integração não acrescenta sincronização entre computadores.
 
 Novos arquivos: `js/ai.js` (interface), `api/school-ai.js` e `server/school-ai.js` (API protegida), `vercel.json` (função), `scripts/dev.js` (servidor local) e `tests/ai.test.js` (testes sem serviços reais). O motor `js/core.js` permanece inalterado.

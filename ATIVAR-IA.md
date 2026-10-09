@@ -1,5 +1,7 @@
 # Ativar IA e avisos na Vercel
 
+**Para usar Gemini, siga [ATIVAR-GEMINI.md](ATIVAR-GEMINI.md).** O envio por Resend e o código da gestão são os mesmos.
+
 Esta versão acrescenta análise por OpenAI e envio por Resend, sem substituir o motor de conflitos. Os serviços externos não estão ativos até você cadastrar suas próprias credenciais. Nunca envie as chaves no chat ou no GitHub.
 
 ## 1. OpenAI
@@ -42,6 +44,7 @@ No projeto, abra **Settings → Environment Variables**. Adicione para **Product
 
 | Nome | Valor que você fornece |
 |---|---|
+| `AI_PROVIDER` | `openai`, para selecionar explicitamente OpenAI |
 | `OPENAI_API_KEY` | Chave da API OpenAI |
 | `OPENAI_MODEL` | `gpt-4.1-mini` (opcional, já é o padrão) |
 | `RESEND_API_KEY` | Chave de envio do Resend |

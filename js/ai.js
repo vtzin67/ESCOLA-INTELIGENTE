@@ -45,7 +45,7 @@
     const button = form.querySelector('button[type="submit"]'); button.disabled = true;
     try {
       const response = await request('login',{code:new FormData(form).get('code')}); const data = await response.json();
-      form.reset(); Modal.fechar(); toast(`Gestão autorizada. IA ${data.ai ? 'configurada' : 'aguardando chave'}; e-mail ${data.email ? 'configurado' : 'aguardando configuração'}.`);
+      form.reset(); Modal.fechar(); toast(`Gestão autorizada. ${data.provider === 'gemini' ? 'Gemini' : 'OpenAI'} ${data.ai ? 'configurada' : 'aguardando chave'}; e-mail ${data.email ? 'configurado' : 'aguardando configuração'}.`);
     } catch (error) { fail(error.message); } finally { button.disabled = false; }
   };
   V.acoes['ai-disconnect'] = async () => {
@@ -59,7 +59,7 @@
     try { snapshot = build(el.dataset.key); } catch (error) { return toast(error.message,'erro'); }
     const run = { ...snapshot, key:el.dataset.key, controller:new AbortController(), text:'', complete:false };
     active = run;
-    Modal.abrir('Assistente de resolução', `<div class="ai-heading"><span class="pilula est-livre">IA + validação de horários</span><p>${esc(snapshot.context.conflict.titulo)}</p></div><p class="muted peq">A análise será escrita progressivamente. A IA recomenda; a equipe confirma qualquer alteração. Nomes e horários envolvidos serão enviados à OpenAI.</p><p id="ai-status" role="status" aria-live="polite">Conectando à IA…</p><div id="ai-answer" class="ai-answer" aria-label="Análise detalhada" tabindex="0"></div><details class="ai-options-box"><summary>Alternativas validadas na grade atual (${snapshot.options.length})</summary>${optionsHTML(snapshot.options)}</details><div class="dlg-rodape"><button type="button" class="btn" data-fechar>Fechar</button><button type="button" class="btn" data-acao="ai-refresh" data-key="${esc(run.key)}">Atualizar análise</button></div>`,{classe:'largo',aoFechar:stop});
+    Modal.abrir('Assistente de resolução', `<div class="ai-heading"><span class="pilula est-livre">IA + validação de horários</span><p>${esc(snapshot.context.conflict.titulo)}</p></div><p class="muted peq">A análise será escrita progressivamente. A IA recomenda; a equipe confirma qualquer alteração. Nomes e horários envolvidos serão enviados ao provedor de IA configurado no servidor.</p><p id="ai-status" role="status" aria-live="polite">Conectando à IA…</p><div id="ai-answer" class="ai-answer" aria-label="Análise detalhada" tabindex="0"></div><details class="ai-options-box"><summary>Alternativas validadas na grade atual (${snapshot.options.length})</summary>${optionsHTML(snapshot.options)}</details><div class="dlg-rodape"><button type="button" class="btn" data-fechar>Fechar</button><button type="button" class="btn" data-acao="ai-refresh" data-key="${esc(run.key)}">Atualizar análise</button></div>`,{classe:'largo',aoFechar:stop});
     try {
       const cache = answers.get(run.fingerprint);
       if (cache) { run.text = cache; run.complete = true; $('#ai-answer').textContent = cache; $('#ai-status').textContent = 'Análise concluída para esta mesma grade.'; return; }
