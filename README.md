@@ -63,3 +63,11 @@ As fontes do Google são opcionais: se não houver internet, a interface usa fon
 `js/core.js` (regras, dados, persistência e permissões) e `js/ui.js` foram preservados integralmente. Os handlers de aplicação de sugestões, login e edição também permanecem iguais. O novo arquivo `css/experience.css` concentra o acabamento visual; os templates estão em `js/app.js` e `js/views.js`.
 
 O projeto continua sendo uma demonstração local, sem servidor de autenticação. Antes de usar dados reais, é necessário um projeto separado para backend, autenticação e segurança.
+
+## Assistente de IA e avisos por e-mail
+
+A central de conflitos agora oferece **Analisar com IA** e, para a gestão, **Revisar aviso por e-mail**. As análises são apresentadas progressivamente; a aplicação de alternativas e o envio dependem de confirmação. As novas APIs exigem autorização privada da gestão e limitam os avisos a destinatários configurados no servidor.
+
+Consulte **[ATIVAR-IA.md](ATIVAR-IA.md)** para configurar OpenAI, Resend e as variáveis da Vercel, verificar entregas e rodar a API no PC. Sem essas credenciais, a interface explica o requisito ausente e os fluxos originais continuam disponíveis. O sistema mantém os dados por navegador; a integração não acrescenta sincronização entre computadores.
+
+Novos arquivos: `js/ai.js` (interface), `api/school-ai.js` e `server/school-ai.js` (API protegida), `vercel.json` (função), `scripts/dev.js` (servidor local) e `tests/ai.test.js` (testes sem serviços reais). O motor `js/core.js` permanece inalterado.
