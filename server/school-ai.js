@@ -47,6 +47,22 @@ function allowed(env) { return [...new Set(String(env.MAIL_ALLOWED_RECIPIENTS ||
 function configured(env) { return { ai: !!env.OPENAI_API_KEY, email: !!(env.RESEND_API_KEY && env.MAIL_FROM && allowed(env).length) }; }
 function json(res, status, data) { res.statusCode = status; res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.end(JSON.stringify(data)); }
 function sse(res, event, data) { res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); }
+async function providerError(response) {
+  let code = '', type = '';
+  try {
+    const payload = await response.json();
+    code = typeof payload.error?.code === 'string' ? payload.error.code : '';
+    type = typeof payload.error?.type === 'string' ? payload.error.type : '';
+  } catch { /* Nunca encaminha a resposta bruta do provedor. */ }
+  const quota = ['insufficient_quota', 'billing_hard_limit_reached', 'billing_not_active'];
+  if (quota.includes(code) || quota.includes(type)) return 'A API da OpenAI está sem cota/créditos disponíveis. Confira Billing no projeto/organização da chave em platform.openai.com. ChatGPT Plus não inclui créditos da API. Após regularizar, aguarde a atualização do saldo e tente novamente.';
+  if (response.status === 401 || code === 'invalid_api_key') return 'A OpenAI rejeitou a chave de API. Confira OPENAI_API_KEY na Vercel: use uma chave ativa da plataforma, sem espaços extras. Se substituir a chave, salve em Production e faça Redeploy.';
+  if (code === 'model_not_found' || response.status === 404) return 'O modelo configurado não foi encontrado ou não está disponível para este projeto OpenAI. Confira OPENAI_MODEL na Vercel e o acesso do projeto ao modelo. O padrão do sistema é gpt-4.1-mini. Após alterar a variável, faça Redeploy.';
+  if (response.status === 429) return 'A OpenAI limitou temporariamente as solicitações. Aguarde um pouco antes de tentar novamente e confira os limites da API no projeto.';
+  if (response.status === 403) return 'A OpenAI negou acesso à operação. Confira as permissões da chave e as restrições do projeto/organização na plataforma.';
+  if (response.status === 400) return 'A OpenAI recusou os parâmetros da análise. O modelo precisa aceitar Chat Completions, streaming e max_completion_tokens. Confira OPENAI_MODEL; o padrão é gpt-4.1-mini.';
+  return 'A OpenAI está temporariamente indisponível. Tente novamente mais tarde; se persistir, confira o status do serviço.';
+}
 async function analyze(ctx, req, res, env, fetcher) {
   if (!env.OPENAI_API_KEY) throw new HttpError(503, 'Configure OPENAI_API_KEY na Vercel para ativar a análise.');
   const controller = new AbortController();
@@ -63,7 +79,7 @@ async function analyze(ctx, req, res, env, fetcher) {
           { role: 'user', content: JSON.stringify(ctx) }
         ] })
     });
-    if (!upstream.ok) throw new HttpError(502, 'A OpenAI não aceitou a análise. Confira a chave, o saldo e o modelo configurado.');
+    if (!upstream.ok) throw new HttpError(502, await providerError(upstream));
     res.statusCode = 200; res.setHeader('Content-Type','text/event-stream; charset=utf-8'); res.setHeader('X-Accel-Buffering','no');
     if (res.flushHeaders) res.flushHeaders();
     let buffer = '', finished = false;
