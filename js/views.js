@@ -26,7 +26,7 @@
 
   /* ---------- peças comuns ---------- */
   const ROTULOS = {
-    sala: { ocupado: 'Em uso', livre: 'Livre', conflito: 'Conflito', fechado: 'Fechada', ausente: 'Livre' },
+    sala: { ocupado: 'Em uso', livre: 'Livre', conflito: 'Conflito', fechado: 'Fora do horário', ausente: 'Livre' },
     professor: { ocupado: 'Em aula', livre: 'Disponível', conflito: 'Conflito', fechado: 'Fora do horário', ausente: 'Não atende hoje' },
     turma: { ocupado: 'Em aula', livre: 'Sem aula agora', conflito: 'Conflito', fechado: 'Fora do horário', ausente: '-' }
   };
@@ -114,7 +114,7 @@
       </div>`;
   }
 
-  V.painel = function () {
+  V.painel = function (diaEscolhido) {
     const agora = E.Relogio.agora();
     const t = E.tempo(agora);
     const s = st();
@@ -139,12 +139,12 @@
     const aviso = aberta ? '' : `
       <div class="faixa-aviso">
         ${ic('relogio', 20)}
-        <div><strong>${esc(situacao)}</strong><span>Os números abaixo mostram a escola parada. Para ver o painel funcionando, simule um horário de aula.</span></div>
+        <div><strong>${esc(situacao)}</strong><span>Os indicadores representam o horário selecionado. Consulte um período letivo para acompanhar a ocupação prevista.</span></div>
         <button type="button" class="btn btn-sm" data-acao="simular-aula">Simular uma manhã de aulas</button>
       </div>`;
 
-    const diaTl = E.diaLetivo(t.dia) ? t.dia : s.config.dias[0];
-    const nota = diaTl !== t.dia ? `Mostrando ${E.DIAS[diaTl].toLowerCase()}, o próximo dia de aulas.` : dataLonga(agora);
+    const diaTl = diaEscolhido && s.config.dias.includes(diaEscolhido) ? diaEscolhido : (E.diaLetivo(t.dia) ? t.dia : s.config.dias[0]);
+    const nota = diaTl !== t.dia ? `Grade de ${E.DIAS[diaTl].toLowerCase()}.` : dataLonga(agora);
 
     // aulas em andamento
     const ativas = E.aulasAgora(t).sort((a, b) => nomeDe('salas', a.salaId).localeCompare(nomeDe('salas', b.salaId)));
@@ -205,6 +205,7 @@
       <section class="painel">
         <header class="painel-topo">
           <div><h3>Salas ao longo do dia</h3><p class="muted">${esc(nota)}</p></div>
+          <div class="day-switch" role="group" aria-label="Escolher dia da semana">${s.config.dias.map((d) => `<button type="button" class="chip ${diaTl === d ? 'ativo' : ''}" data-acao="painel-dia" data-dia="${d}" aria-pressed="${diaTl === d}">${E.DIAS_CURTO[d]}</button>`).join('')}</div>
           <div class="legenda"><span><i class="lg lg-aula"></i>Aula</span><span><i class="lg lg-conf"></i>Conflito</span>${aberta && diaTl === t.dia ? '<span><i class="lg lg-agora"></i>Agora</span>' : ''}</div>
         </header>
         <div class="rolagem-x">${timeline(diaTl, t, aberta && diaTl === t.dia)}</div>
@@ -223,6 +224,34 @@
   /* ==========================================================================
      CADASTROS: SALAS, PROFESSORES, TURMAS
      ========================================================================== */
+  V.ajuda = function () {
+    const user = E.usuarioAtual();
+    const liberado = !!(user?.remote && root.SchoolAuth?.configured);
+    return `<section class="school-hero"><div><span class="eyebrow">CENTRAL DE AJUDA</span><h2>Uma dúvida sobre a rotina da escola?</h2><p>Chat disponível para contas autorizadas. Pergunte sobre horários, salas, turmas, professores e conflitos.</p></div></section>
+      <section class="painel help-chat-panel">${liberado ? `<div id="help-messages" class="help-messages" role="log" aria-live="polite" aria-relevant="additions text"><div class="help-message assistant"><strong>Assistente da escola</strong><p>Olá, ${esc(user.nome)}! Posso ajudar a entender as telas e orientar sobre os recursos do sistema. Evite compartilhar dados pessoais de estudantes.</p></div></div>
+      <form data-form="help-chat" class="help-composer"><label class="sr-only" for="help-question">Sua dúvida</label><textarea id="help-question" name="question" rows="2" maxlength="1200" placeholder="Digite sua dúvida…" required></textarea><button type="submit" class="btn btn-primario">Enviar pergunta</button></form><p class="help-privacy">A pergunta é enviada ao xKiro para gerar uma resposta. Não inclua dados pessoais ou informações confidenciais.</p>` : `<div class="tudo-certo"><div><strong>Chat disponível para usuários cadastrados.</strong><span>Entre com uma conta da escola configurada no Supabase. A demonstração local não pode acessar o chat.</span></div></div>`}</section>`;
+  };
+  const helpHistory = [];
+  V.forms['help-chat'] = async function (form) {
+    const field = form.elements.question, question = String(field.value || '').trim();
+    if (!question) return;
+    const log = $('#help-messages'), submit = form.querySelector('button[type="submit"]');
+    const add = (role, text, pending = false) => {
+      const row = document.createElement('div'); row.className = `help-message ${role}${pending ? ' pending' : ''}`;
+      const title = document.createElement('strong'); title.textContent = role === 'user' ? 'Você' : 'Assistente da escola';
+      const body = document.createElement('p'); body.textContent = text; row.append(title, body); log.append(row); log.scrollTop = log.scrollHeight; return body;
+    };
+    add('user', question); helpHistory.push({role:'user',content:question}); field.value = ''; submit.disabled = true;
+    const answer = add('assistant', 'Pensando…', true);
+    try {
+      const response = await fetch('/api/school-ai', { method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json','Authorization':`Bearer ${root.SchoolAuth?.token() || ''}`}, body:JSON.stringify({action:'chat',messages:helpHistory.slice(-10)}) });
+      const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Não foi possível responder agora.');
+      answer.textContent = data.answer;
+      helpHistory.push({role:'assistant',content:data.answer});
+    } catch (error) { answer.textContent = `${error.message} Você ainda pode consultar as telas Horários e Conflitos ou falar com a equipe gestora.`; }
+    finally { answer.parentElement.classList.remove('pending'); submit.disabled = false; field.focus(); log.scrollTop = log.scrollHeight; }
+  };
+
   const RCFG = {
     sala: { colecao: 'salas', plural: 'Salas', singular: 'sala', novo: 'Nova sala', uma: 'uma sala', salvo: 'Sala salva.', icone: 'sala', busca: 'Buscar sala', cabecalho: ['Sala', 'Tipo', 'Capacidade'] },
     professor: { colecao: 'professores', plural: 'Professores', singular: 'professor', novo: 'Novo professor', uma: 'um professor', salvo: 'Professor salvo.', icone: 'professor', busca: 'Buscar professor', cabecalho: ['Professor', 'Disciplina', 'Atende'] },
@@ -714,6 +743,7 @@
     if (!E.pode('admin')) return vazio('cadeado', 'Acesso restrito', 'Somente a equipe gestora pode alterar as configurações.');
     const s = st();
     const c = s.config;
+    const remoteAuth = !!root.SchoolAuth?.configured;
     const linhasUsu = s.usuarios.map((u) => `<tr>
       <td class="c-nome"><strong>${esc(u.nome)}</strong><small>${esc(u.email)}</small></td>
       <td>${esc(PERFIS[u.perfil] || u.perfil)}${u.professorId ? `<small>Vinculado a ${esc(nomeDe('professores', u.professorId))}</small>` : ''}</td>
@@ -735,20 +765,20 @@
         </form>
       </section>
 
-      <section class="painel sem-pad">
+      ${remoteAuth ? `<section class="painel"><header class="painel-topo"><div><h3>Contas e perfis</h3><p class="muted">A autenticação está conectada ao Supabase. Contas são criadas pela gestão no painel Supabase e associadas a um perfil. O passo a passo está em CONFIGURAR-SUPABASE-XKIRO.md.</p></div></header><p class="notice-demo">Professores podem consultar. Coordenação e equipe gestora podem editar horários. As permissões também são aplicadas no banco.</p></section>` : `<section class="painel sem-pad">
         <header class="painel-topo pad"><div><h3>Usuários e acesso</h3><p class="muted">Equipe gestora e coordenação editam. Professores consultam.</p></div>
           <button type="button" class="btn btn-primario" data-acao="novo-usuario">${ic('mais', 16)} Novo usuário</button></header>
         <div class="tabela-wrap"><table class="tabela compacta"><thead><tr><th>Usuário</th><th>Perfil</th><th><span class="sr-only">Ações</span></th></tr></thead><tbody>${linhasUsu}</tbody></table></div>
-      </section>
+        <p class="notice-demo">Acesso demonstrativo: usuários e senhas são guardados neste navegador e não protegem dados na internet. Para uso real, é necessário configurar autenticação e banco de dados no servidor.</p>
+      </section>`}
 
       <section class="painel">
-        <header class="painel-topo"><div><h3>Dados</h3><p class="muted">Tudo fica salvo neste navegador. Faça backup para levar os dados para outro computador.</p></div></header>
+        <header class="painel-topo"><div><h3>${remoteAuth ? 'Dados compartilhados da escola' : 'Dados de demonstração'}</h3><p class="muted">${remoteAuth ? 'Horários e cadastros sincronizam pelo Supabase para usuários autorizados.' : 'Os dados ficam salvos somente neste navegador. Exporte um backup antes de trocar ou limpar o armazenamento.'}</p></div></header>
         <div class="acoes-dados">
           <button type="button" class="btn" data-acao="exportar">${ic('baixar', 16)} Exportar backup</button>
           <button type="button" class="btn" data-acao="importar-clique">${ic('enviar', 16)} Importar backup</button>
           <input type="file" id="arquivo-importar" accept="application/json,.json" data-mudar="importar" hidden>
-          <button type="button" class="btn" data-acao="exemplo">Restaurar dados de exemplo</button>
-          <button type="button" class="btn btn-perigo-suave" data-acao="limpar">Apagar turmas, professores, salas e aulas</button>
+          ${remoteAuth ? '' : `<button type="button" class="btn" data-acao="exemplo">Restaurar dados de exemplo</button><button type="button" class="btn btn-perigo-suave" data-acao="limpar">Apagar turmas, professores, salas e aulas</button>`}
         </div>
       </section>`;
   };
@@ -771,7 +801,7 @@
     Modal.abrir(id ? 'Editar usuário' : 'Novo usuário', `
       <form data-form="usuario" data-id="${id || ''}" novalidate>
         <div class="grade-2">${campo({ nome: 'nome', rotulo: 'Nome', valor: u.nome || '', obrigatorio: true })}${campo({ nome: 'email', rotulo: 'E-mail de acesso', tipo: 'email', valor: u.email || '', obrigatorio: true })}</div>
-        <div class="grade-2">${campo({ nome: 'senha', rotulo: 'Senha', valor: u.senha || '', obrigatorio: true, dica: 'Sistema de demonstração: a senha fica salva neste navegador.' })}
+        <div class="grade-2">${campo({ nome: 'senha', rotulo: 'Senha', valor: u.senha || '', obrigatorio: true, dica: 'Demonstração local: senhas não são protegidas por um servidor.' })}
         ${campo({ nome: 'perfil', rotulo: 'Perfil', tipo: 'select', valor: u.perfil, opcoes: Object.keys(PERFIS).map((k) => ({ valor: k, texto: PERFIS[k] })) })}</div>
         ${campo({ nome: 'professorId', rotulo: 'Professor vinculado', tipo: 'select', valor: u.professorId || '', opcoes: [{ valor: '', texto: 'Nenhum' }].concat(s.professores.map((p) => ({ valor: p.id, texto: p.nome }))), dica: 'Usado para mostrar “Minhas aulas” no painel do professor.' })}
         <div class="dlg-rodape"><button type="button" class="btn" data-fechar>Cancelar</button><button type="submit" class="btn btn-primario">Salvar</button></div>
@@ -797,7 +827,9 @@
     try { E.removerUsuario(u.id); toast('Usuário excluído.'); render(); } catch (e) { toast(e.message, 'erro'); }
   };
   V.acoes.exportar = () => {
-    const blob = new Blob([E.exportar()], { type: 'application/json' });
+    const backup = JSON.parse(E.exportar());
+    if (root.SchoolAuth?.configured) backup.usuarios = [];
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     const d = new Date();
