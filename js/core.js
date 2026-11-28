@@ -41,6 +41,7 @@
 
   /* ---------- estado ---------- */
   let state = null;
+  let remoteUser = null;
   let conflitosAtuais = [];
   let deteccao = { ms: 0, em: null };
   let ultimaAtualizacao = Date.now();
@@ -138,10 +139,11 @@
     achar('turma_1em', 4, 2).salaId = achar('turma_7a', 4, 2).salaId;           // sala reservada duas vezes
     achar('turma_7a', 3, 3).salaId = 'sala_103';                                // sala pequena demais
 
+    // Contas de demonstração, apenas para navegação local. Não são seguras para produção.
     const usuarios = [
-      { id: 'user_1', nome: 'Direção Escolar', email: 'gestor@escola.com', senha: 'admin123', perfil: 'gestor', professorId: null },
-      { id: 'user_2', nome: 'Coordenação Pedagógica', email: 'coordenacao@escola.com', senha: 'coord123', perfil: 'coordenacao', professorId: null },
-      { id: 'user_3', nome: 'Ana Beatriz Souza', email: 'professor@escola.com', senha: 'prof123', perfil: 'professor', professorId: 'prof_1' }
+      { id: 'user_1', nome: 'Gestão de demonstração', email: 'gestor@example.com', senha: 'demo-gestor-local', perfil: 'gestor', professorId: null },
+      { id: 'user_2', nome: 'Coordenação de demonstração', email: 'coordenacao@example.com', senha: 'demo-coordenacao-local', perfil: 'coordenacao', professorId: null },
+      { id: 'user_3', nome: 'Professor de demonstração', email: 'professor@example.com', senha: 'demo-professor-local', perfil: 'professor', professorId: 'prof_1' }
     ];
 
     return { versao: 1, config, professores, salas, turmas, aulas, usuarios, log: [] };
@@ -430,10 +432,17 @@
     return u;
   }
   function usuarioAtual() {
+    if (remoteUser) return remoteUser;
     const id = sessao.get(CH_SESSAO);
     return (state && state.usuarios.find((u) => u.id === id)) || null;
   }
   function sair() { sessao.del(CH_SESSAO); }
+  function usarUsuarioRemoto(user) { remoteUser = user || null; if (remoteUser) sessao.del(CH_SESSAO); avisar(); }
+  function aplicarEstadoRemoto(data) {
+    if (!data || typeof data !== 'object') throw new Error('Dados da escola inválidos.');
+    state = normalizar(Object.assign({}, data, { usuarios: [], log: data.log || [] }));
+    sincronizarConflitos(); salvar(); avisar();
+  }
   function pode(acao) {
     const u = usuarioAtual();
     if (!u) return false;
@@ -502,7 +511,7 @@
     detectarConflitos, conflitosDaAula, sugestoesParaAula,
     tempo, escolaAberta, aulasAgora, aulasDoDia, statusRecurso, diaLetivo,
     salvarItem, removerItem, contarAulasDe, salvarAula, aplicarPatchAula, validarAula, salvarConfig, salvarUsuario, removerUsuario,
-    entrar, sair, usuarioAtual, pode,
+    entrar, sair, usarUsuarioRemoto, aplicarEstadoRemoto, usuarioAtual, pode,
     metricas, exportar, importar, restaurarExemplo, limparDados,
     _criarExemplo: criarExemplo
   };
