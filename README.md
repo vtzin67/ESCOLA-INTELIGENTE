@@ -3,13 +3,9 @@
 Central de salas, professores, turmas e horários com detecção de conflitos e visão da escola em tempo real.
 Não precisa instalar nada: é HTML, CSS e JavaScript puro.
 
-## Contas de demonstração
+## Acesso
 
-| Perfil | E-mail | Senha | Pode |
-|---|---|---|---|
-| Equipe gestora | gestor@escola.com | admin123 | Tudo, incluindo usuários e configurações |
-| Coordenação pedagógica | coordenacao@escola.com | coord123 | Cadastrar e editar horários |
-| Professor | professor@escola.com | prof123 | Consultar (com "Minhas aulas" no painel) |
+Sem Supabase configurado, o site abre um ambiente demonstrativo local com dados fictícios. A demonstração não protege dados e não deve conter informações reais. Com Supabase configurado, o login usa Supabase Auth e cada conta precisa de um perfil ativo criado pela gestão.
 
 ## O que o sistema faz (mapa do projeto)
 
@@ -19,14 +15,15 @@ Não precisa instalar nada: é HTML, CSS e JavaScript puro.
 - **Visão geral em tempo real**: Painel com números do momento, linha do tempo das salas e próximas aulas. Atualiza sozinho a cada minuto.
 - **Métricas**: conflitos identificados, salas/professores/turmas acompanhados, tempo para identificar e para resolver conflitos, ocupação das salas e carga dos professores.
 - **Segmentos e canais**: perfis de acesso (gestão, coordenação, professor) em painel web.
-- **Integração futura**: exportar e importar backup em JSON (Configurações).
+- **Dados compartilhados**: Supabase Auth e Postgres com Row Level Security; sincronização entre usuários e proteção contra gravação concorrente.
+- **Central de dúvidas**: chat restrito a contas autorizadas da escola, atendido pela API do xKiro no servidor.
 
 ## Dicas de uso
 
 - Clique no relógio no topo para **simular um horário** (por exemplo, 09:40 de uma terça) e ver o painel funcionando fora do horário de aula.
 - Os dados de exemplo incluem 3 conflitos de propósito, para você ver a detecção. Resolva com as sugestões na tela Conflitos.
-- Os dados ficam salvos no navegador (localStorage). Use Exportar backup para guardar ou levar para outro computador.
-- Senhas ficam salvas em texto no navegador: é um sistema de demonstração, sem servidor.
+- Sem configuração do Supabase, os dados ficam no navegador. No modo conectado, as alterações são compartilhadas pelo banco. Exporte backups periódicos.
+- A demonstração local usa contas fictícias e não é autenticação de produção.
 
 ## Estrutura
 
@@ -60,14 +57,16 @@ As fontes do Google são opcionais: se não houver internet, a interface usa fon
 - Animações de entrada, transições de controles e abertura de diálogos. A preferência de movimento reduzido do sistema desativa as animações.
 - Temas claro/escuro, ajustes para dispositivos móveis e link de acesso direto ao conteúdo pelo teclado.
 
-`js/core.js` (regras, dados, persistência e permissões) e `js/ui.js` foram preservados integralmente. Os handlers de aplicação de sugestões, login e edição também permanecem iguais. O novo arquivo `css/experience.css` concentra o acabamento visual; os templates estão em `js/app.js` e `js/views.js`.
-
-O projeto continua sendo uma demonstração local, sem servidor de autenticação. Antes de usar dados reais, é necessário um projeto separado para backend, autenticação e segurança.
+`js/school-auth.js` conecta login Supabase, perfis, sincronização compartilhada e proteção contra sobrescrita. `supabase/schema.sql` cria as tabelas e políticas de acesso. Sem configurar o projeto e executar o SQL, o app permanece em modo de demonstração local.
 
 ## Assistente de IA e avisos por e-mail
 
+### Chat de dúvidas
+
+A navegação inclui **Tirar dúvidas**, atendido pelo xKiro. O chat exige uma conta autenticada e ativa no Supabase, envia ao provedor somente as mensagens digitadas e não inclui automaticamente cadastros ou horários. Configure `XKIRO_API_KEY` somente nas variáveis privadas da Vercel; a variável `API_KEY` existente também funciona se ela guardar a chave xKiro. O modelo gratuito `qwen/qwen3.8-omni-flash:free` é o padrão, configurável por `XKIRO_MODEL`. Não inclua dados pessoais de estudantes nas perguntas.
+
 A central de conflitos agora oferece **Analisar com IA** e, para a gestão, **Revisar aviso por e-mail**. As análises são apresentadas progressivamente; a aplicação de alternativas e o envio dependem de confirmação. As novas APIs exigem autorização privada da gestão e limitam os avisos a destinatários configurados no servidor.
 
-Para usar Gemini, consulte **[ATIVAR-GEMINI.md](ATIVAR-GEMINI.md)**. A camada gratuita depende das condições e cotas do Google. Para usar OpenAI, consulte **[ATIVAR-IA.md](ATIVAR-IA.md)** para configurar OpenAI, Resend e as variáveis da Vercel, verificar entregas e rodar a API no PC. Sem essas credenciais, a interface explica o requisito ausente e os fluxos originais continuam disponíveis. O sistema mantém os dados por navegador; a integração não acrescenta sincronização entre computadores.
+O assistente de conflitos legado mantém a configuração descrita nos guias `ATIVAR-GEMINI.md` e `ATIVAR-IA.md`. Veja **[CONFIGURAR-SUPABASE-XKIRO.md](CONFIGURAR-SUPABASE-XKIRO.md)** para criar o Supabase, selecionar modelo e configurar as variáveis da Vercel. A chave xKiro é usada exclusivamente na função de servidor.
 
 Novos arquivos: `js/ai.js` (interface), `api/school-ai.js` e `server/school-ai.js` (API protegida), `vercel.json` (função), `scripts/dev.js` (servidor local) e `tests/ai.test.js` (testes sem serviços reais). O motor `js/core.js` permanece inalterado.
