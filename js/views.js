@@ -683,12 +683,12 @@
 
     return `
       <section class="school-hero conflict-hero"><div><span class="eyebrow">CENTRAL DE RESOLUÇÃO</span><h2>Transforme conflitos em encontros.</h2><p>Entenda o alerta, compare alternativas e aplique a solução adequada à sua escola.</p></div><span class="hero-count">${lista.length}<small>em aberto</small></span></section>
+      ${chatConflitos}
       <details class="resolution-guide"><summary>${ic('info', 18)} Como resolver com segurança</summary><div class="guide-grid"><p><b>01 / Entenda</b>Leia o motivo e confira as aulas envolvidas. Priorize os alertas críticos.</p><p><b>02 / Compare</b>Abra uma alternativa para comparar sala, dia e horário antes de aplicar.</p><p><b>03 / Acompanhe</b>A aplicação atualiza a grade e a detecção. Confira os alertas restantes e o histórico.</p></div><p class="muted">${editar ? 'Sem alternativa disponível? Use Editar aula para ajustar os dados e conferir os alertas antes de salvar.' : 'Seu perfil permite consultar. Solicite à gestão ou coordenação a aplicação de uma solução.'}</p></details>
       <div class="barra-topo">
         <p class="muted">${lista.length ? `${lista.length} ${lista.length > 1 ? 'conflitos abertos' : 'conflito aberto'}: ${criticos} críticos e ${lista.length - criticos} de atenção. O sistema confere tudo a cada alteração nos horários.` : 'O sistema confere professores, salas e turmas a cada alteração nos horários.'}</p>
       </div>
       ${lista.length ? `<div class="conflitos-lista">${cartoes}</div>` : `<section class="painel"><div class="tudo-certo grande">${ic('ok', 28)}<div><strong>Nenhum conflito nos horários.</strong><span>Nenhum professor, sala ou turma está em dois lugares ao mesmo tempo, e nenhuma sala é pequena para a turma.</span></div></div></section>`}
-      ${chatConflitos}
       <section class="painel sem-pad">
         <header class="painel-topo pad"><h3>Histórico de conflitos</h3></header>
         ${tabHist}
