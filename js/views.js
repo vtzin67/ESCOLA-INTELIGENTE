@@ -227,30 +227,33 @@
   V.ajuda = function () {
     const user = E.usuarioAtual();
     const liberado = !!(user?.remote && root.SchoolAuth?.configured);
-    return `<section class="school-hero"><div><span class="eyebrow">CENTRAL DE AJUDA</span><h2>Uma dúvida sobre a rotina da escola?</h2><p>Chat disponível para contas autorizadas. Pergunte sobre horários, salas, turmas, professores e conflitos.</p></div></section>
-      <section class="painel help-chat-panel">${liberado ? `<div id="help-messages" class="help-messages" role="log" aria-live="polite" aria-relevant="additions text"><div class="help-message assistant"><strong>Assistente da escola</strong><p>Olá, ${esc(user.nome)}! Posso ajudar a entender as telas e orientar sobre os recursos do sistema. Evite compartilhar dados pessoais de estudantes.</p></div></div>
-      <form data-form="help-chat" class="help-composer"><label class="sr-only" for="help-question">Sua dúvida</label><textarea id="help-question" name="question" rows="2" maxlength="1200" placeholder="Digite sua dúvida…" required></textarea><button type="submit" class="btn btn-primario">Enviar pergunta</button></form><p class="help-privacy">A pergunta é enviada ao xKiro para gerar uma resposta. Não inclua dados pessoais ou informações confidenciais.</p>` : `<div class="tudo-certo"><div><strong>Chat disponível para usuários cadastrados.</strong><span>Entre com uma conta da escola configurada no Supabase. A demonstração local não pode acessar o chat.</span></div></div>`}</section>`;
+    return `<section class="school-hero"><div><span class="eyebrow">CENTRAL DE AJUDA</span><h2>Dúvidas sobre o sistema?</h2><p>Este chat orienta sobre as telas e os recursos da Escola Inteligente. Para tratar alertas de horários, use o chat exclusivo em Conflitos.</p></div></section>
+      <section class="painel help-chat-panel">${liberado ? `<div id="help-messages" class="help-messages" role="log" aria-live="polite" aria-relevant="additions text"><div class="help-message assistant"><strong>Assistente de dúvidas</strong><p>Olá, ${esc(user.nome)}! Posso orientar sobre como usar o painel, horários, salas, professores, turmas, métricas e configurações. Não tenho acesso automático aos dados da escola. Evite compartilhar dados pessoais.</p></div></div>
+      <form data-form="help-chat" class="help-composer"><label class="sr-only" for="help-question">Sua dúvida</label><textarea id="help-question" name="question" rows="2" maxlength="1200" placeholder="Pergunte sobre como usar o sistema…" required></textarea><button type="submit" class="btn btn-primario">Enviar pergunta</button></form><p class="help-privacy">A pergunta digitada é enviada ao xKiro para gerar uma resposta. Não inclua nomes, dados pessoais ou informações confidenciais.</p>` : `<div class="tudo-certo"><div><strong>Chat disponível para usuários cadastrados.</strong><span>Entre com uma conta da escola configurada no Supabase. A demonstração local não pode acessar o chat.</span></div></div>`}</section>`;
   };
   const helpHistory = [];
-  V.forms['help-chat'] = async function (form) {
+  const conflictHistory = [];
+  async function sendChatForm(form, { history, mode, logId, assistantName, fallback }) {
     const field = form.elements.question, question = String(field.value || '').trim();
     if (!question) return;
-    const log = $('#help-messages'), submit = form.querySelector('button[type="submit"]');
+    const log = $(`#${logId}`), submit = form.querySelector('button[type="submit"]');
     const add = (role, text, pending = false) => {
       const row = document.createElement('div'); row.className = `help-message ${role}${pending ? ' pending' : ''}`;
-      const title = document.createElement('strong'); title.textContent = role === 'user' ? 'Você' : 'Assistente da escola';
+      const title = document.createElement('strong'); title.textContent = role === 'user' ? 'Você' : assistantName;
       const body = document.createElement('p'); body.textContent = text; row.append(title, body); log.append(row); log.scrollTop = log.scrollHeight; return body;
     };
-    add('user', question); helpHistory.push({role:'user',content:question}); field.value = ''; submit.disabled = true;
+    add('user', question); history.push({role:'user',content:question}); field.value = ''; submit.disabled = true;
     const answer = add('assistant', 'Pensando…', true);
     try {
-      const response = await fetch('/api/school-ai', { method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json','Authorization':`Bearer ${root.SchoolAuth?.token() || ''}`}, body:JSON.stringify({action:'chat',messages:helpHistory.slice(-10)}) });
+      const response = await fetch('/api/school-ai', { method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json','Authorization':`Bearer ${root.SchoolAuth?.token() || ''}`}, body:JSON.stringify({action:'chat',mode,messages:history.slice(-10)}) });
       const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Não foi possível responder agora.');
       answer.textContent = data.answer;
-      helpHistory.push({role:'assistant',content:data.answer});
-    } catch (error) { answer.textContent = `${error.message} Você ainda pode consultar as telas Horários e Conflitos ou falar com a equipe gestora.`; }
+      history.push({role:'assistant',content:data.answer});
+    } catch (error) { answer.textContent = `${error.message} ${fallback}`; }
     finally { answer.parentElement.classList.remove('pending'); submit.disabled = false; field.focus(); log.scrollTop = log.scrollHeight; }
-  };
+  }
+  V.forms['help-chat'] = (form) => sendChatForm(form, { history:helpHistory, mode:'help', logId:'help-messages', assistantName:'Assistente de dúvidas', fallback:'Consulte as telas do sistema ou fale com a equipe gestora.' });
+
 
   const RCFG = {
     sala: { colecao: 'salas', plural: 'Salas', singular: 'sala', novo: 'Nova sala', uma: 'uma sala', salvo: 'Sala salva.', icone: 'sala', busca: 'Buscar sala', cabecalho: ['Sala', 'Tipo', 'Capacidade'] },
@@ -619,6 +622,8 @@
   V.conflitos = function () {
     const lista = E.conflitos();
     const s = st();
+    const user = E.usuarioAtual();
+    const chatLiberado = !!(user?.remote && root.SchoolAuth?.configured);
     const editar = E.pode('editar');
     V.est.sugestoes = [];
     const abertos = new Map(s.log.filter((l) => !l.resolvidoEm).map((l) => [l.key, l]));
@@ -674,6 +679,8 @@
       </table></div>` : '<p class="muted pad">O histórico aparece aqui quando o primeiro conflito for identificado.</p>';
 
     const criticos = lista.filter((c) => c.severidade === 'critico').length;
+    const chatConflitos = `<section class="painel conflict-chat-panel"><header class="painel-topo"><div><span class="eyebrow">ASSISTENTE DE CONFLITOS</span><h3>Precisa entender um alerta?</h3><p class="muted">Converse sobre conflitos de professor, sala, turma, capacidade ou disponibilidade e peça ajuda para comparar alternativas.</p></div></header>${chatLiberado ? `<div id="conflict-messages" class="help-messages" role="log" aria-live="polite" aria-relevant="additions text"><div class="help-message assistant"><strong>Assistente de conflitos</strong><p>Olá, ${esc(user.nome)}! Posso explicar os tipos de alerta e orientar como comparar as sugestões desta tela. Para sua privacidade, não leio automaticamente os horários; descreva a situação sem nomes ou dados pessoais. Só a equipe autorizada pode aplicar alterações.</p></div></div><form data-form="conflict-chat" class="help-composer"><label class="sr-only" for="conflict-question">Pergunta sobre conflitos</label><textarea id="conflict-question" name="question" rows="2" maxlength="1200" placeholder="Pergunte sobre um alerta ou uma sugestão…" required></textarea><button type="submit" class="btn btn-primario">Enviar pergunta</button></form><p class="help-privacy">Somente a mensagem digitada é enviada ao xKiro. O assistente não recebe automaticamente a grade nem os cadastros.</p>` : `<div class="tudo-certo"><div><strong>Chat disponível para usuários cadastrados.</strong><span>Entre com uma conta da escola configurada no Supabase para conversar com o assistente.</span></div></div>`}</section>`;
+
     return `
       <section class="school-hero conflict-hero"><div><span class="eyebrow">CENTRAL DE RESOLUÇÃO</span><h2>Transforme conflitos em encontros.</h2><p>Entenda o alerta, compare alternativas e aplique a solução adequada à sua escola.</p></div><span class="hero-count">${lista.length}<small>em aberto</small></span></section>
       ${E.pode('admin') ? `<div class="ai-toolbar"><div><strong>Assistente inteligente da gestão</strong><p class="muted peq">Análise progressiva e avisos por e-mail com sua confirmação.</p></div><button type="button" class="btn" data-acao="ai-access">Autorizar IA e e-mails</button><button type="button" class="btn btn-sm" data-acao="ai-disconnect">Encerrar autorização</button></div>` : ''}
@@ -682,11 +689,13 @@
         <p class="muted">${lista.length ? `${lista.length} ${lista.length > 1 ? 'conflitos abertos' : 'conflito aberto'}: ${criticos} críticos e ${lista.length - criticos} de atenção. O sistema confere tudo a cada alteração nos horários.` : 'O sistema confere professores, salas e turmas a cada alteração nos horários.'}</p>
       </div>
       ${lista.length ? `<div class="conflitos-lista">${cartoes}</div>` : `<section class="painel"><div class="tudo-certo grande">${ic('ok', 28)}<div><strong>Nenhum conflito nos horários.</strong><span>Nenhum professor, sala ou turma está em dois lugares ao mesmo tempo, e nenhuma sala é pequena para a turma.</span></div></div></section>`}
+      ${chatConflitos}
       <section class="painel sem-pad">
         <header class="painel-topo pad"><h3>Histórico de conflitos</h3></header>
         ${tabHist}
       </section>`;
   };
+  V.forms['conflict-chat'] = (form) => sendChatForm(form, { history:conflictHistory, mode:'conflicts', logId:'conflict-messages', assistantName:'Assistente de conflitos', fallback:'Confira as sugestões na tela ou peça apoio à equipe gestora.' });
   V.acoes['aplicar-sugestao'] = (el) => {
     const sug = V.est.sugestoes[Number(el.dataset.i)];
     if (!sug) return;
