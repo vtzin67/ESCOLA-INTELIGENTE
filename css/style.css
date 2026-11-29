@@ -92,14 +92,14 @@ small { color: var(--tinta-3); font-size: 12.5px; }
 .lateral-marca strong { font-family: var(--f-titulo); font-size: 16px; display: block; line-height: 1.15; }
 .lateral-marca small { color: rgba(238, 242, 236, .6); }
 .logo { width: 34px; height: 34px; flex: none; }
-.lateral nav { flex: 1; overflow-y: auto; }
+.lateral nav { flex: 1; min-width: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: rgba(238, 242, 236, .28) transparent; }
 .nav-grupo { padding: 10px 0; border-top: 1px solid rgba(255, 255, 255, .09); }
 .nav-grupo:first-child { border-top: 0; padding-top: 0; }
 .nav-item {
   display: flex; align-items: center; gap: 11px; padding: 9px 10px; border-radius: 8px;
   color: rgba(238, 242, 236, .78); text-decoration: none; font-weight: 500; margin-bottom: 2px;
 }
-.nav-item:hover { background: rgba(255, 255, 255, .07); color: #fff; }
+.nav-item > span { min-width: 0; overflow-wrap: anywhere; }\n.nav-item:hover { background: rgba(255, 255, 255, .07); color: #fff; }
 .nav-item.ativo { background: var(--giz); color: #fff; font-weight: 600; }
 .nav-badge { margin-left: auto; background: var(--perigo); color: #fff; border-radius: 99px; font-size: 12px; padding: 0 7px; min-width: 22px; text-align: center; line-height: 20px; }
 .nav-item.ativo .nav-badge { background: #fff; color: #0b1730; }
@@ -445,7 +445,7 @@ dialog::backdrop { background: rgba(4, 9, 20, .62); }
 }
 @media (max-width: 900px) {
   .shell { grid-template-columns: 1fr; }
-  .lateral { position: fixed; z-index: 60; left: 0; top: 0; width: 262px; transform: translateX(-100%); transition: transform .22s; }
+  .lateral { position: fixed; z-index: 60; left: 0; top: 0; width: min(262px, 88vw); min-width: 0; overflow-x: hidden; transform: translateX(-100%); transition: transform .22s; }
   .menu-aberto .lateral { transform: none; }
   .menu-aberto .lateral-fundo { display: block; position: fixed; inset: 0; z-index: 50; background: rgba(4, 9, 20, .55); }
   .btn-icone.menu-btn { display: inline-grid; }
