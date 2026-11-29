@@ -16,7 +16,7 @@ Sem Supabase configurado, o site abre um ambiente demonstrativo local com dados 
 - **Métricas**: conflitos identificados, salas/professores/turmas acompanhados, tempo para identificar e para resolver conflitos, ocupação das salas e carga dos professores.
 - **Segmentos e canais**: perfis de acesso (gestão, coordenação, professor) em painel web.
 - **Dados compartilhados**: Supabase Auth e Postgres com Row Level Security; sincronização entre usuários e proteção contra gravação concorrente.
-- **Central de dúvidas**: chat restrito a contas autorizadas da escola, atendido pela API do xKiro no servidor.
+- **Chats especializados**: um chat restrito a contas autorizadas para dúvidas sobre o sistema e outro, na tela Conflitos, para explicar alertas e orientar a comparação de sugestões. Ambos usam a API xKiro no servidor e recebem apenas as mensagens digitadas, sem enviar automaticamente a grade ou os cadastros.
 
 ## Dicas de uso
 
