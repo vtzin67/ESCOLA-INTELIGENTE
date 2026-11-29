@@ -11,6 +11,7 @@
     painel: { titulo: 'Painel da escola', icone: 'painel', nav: 'Painel', view: 'painel', vivo: true },
     horarios: { titulo: 'Horários', icone: 'horarios', nav: 'Horários', view: 'horarios', vivo: true },
     conflitos: { titulo: 'Conflitos', icone: 'alerta', nav: 'Conflitos', view: 'conflitos' },
+    ajuda: { titulo: 'Tirar dúvidas', icone: 'chat', nav: 'Tirar dúvidas', view: 'ajuda' },
     salas: { titulo: 'Salas', icone: 'sala', nav: 'Salas', view: 'salas', vivo: true },
     professores: { titulo: 'Professores', icone: 'professor', nav: 'Professores', view: 'professores', vivo: true },
     turmas: { titulo: 'Turmas', icone: 'turma', nav: 'Turmas', view: 'turmas', vivo: true },
@@ -18,11 +19,12 @@
     projeto: { titulo: 'Sobre o projeto', icone: 'info', nav: 'Sobre o projeto', view: 'projeto' },
     config: { titulo: 'Configurações', icone: 'config', nav: 'Configurações', view: 'config', admin: true }
   };
-  const GRUPOS = [['painel', 'horarios', 'conflitos'], ['salas', 'professores', 'turmas'], ['metricas', 'projeto', 'config']];
+  const GRUPOS = [['painel', 'horarios', 'conflitos'], ['salas', 'professores', 'turmas'], ['ajuda', 'metricas', 'projeto', 'config']];
   const PERFIS = { gestor: 'Equipe gestora', coordenacao: 'Coordenação pedagógica', professor: 'Professor' };
 
   const CH_TEMA = 'escolaInteligente.tema';
   let ultimaChaveMin = '';
+  let diaPainel = null;
 
   const chaveMin = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}-${d.getHours()}-${d.getMinutes()}`;
   function rotaAtual() {
@@ -66,14 +68,8 @@
               <div id="login-erro" class="login-erro" role="alert"></div>
               <button type="submit" class="btn btn-primario btn-bloco">Entrar</button>
             </form>
-            <div class="acesso-rapido">
-              <p>Contas de demonstração</p>
-              <div>
-                <button type="button" class="chip" data-acao="login-demo" data-email="gestor@escola.com" data-senha="admin123">Equipe gestora</button>
-                <button type="button" class="chip" data-acao="login-demo" data-email="coordenacao@escola.com" data-senha="coord123">Coordenação</button>
-                <button type="button" class="chip" data-acao="login-demo" data-email="professor@escola.com" data-senha="prof123">Professor</button>
-              </div>
-            </div>
+            <div class="acesso-rapido"><p>Conhecendo o sistema?</p><button type="button" class="chip" data-acao="login-demo">Entrar na demonstração</button></div>
+            <div class="login-seguranca"><span class="status-demo"><i></i> Ambiente demonstrativo</span><p>Os dados deste projeto são fictícios e ficam neste navegador. Não use informações reais de estudantes ou da equipe.</p></div>
           </div>
         </section>
       </main>`;
@@ -145,7 +141,8 @@
       const termo = busca ? busca.value : '';
       const cont = $('#conteudo');
       try {
-        cont.innerHTML = V[rota.view]();
+        cont.innerHTML = rota.view === 'painel' ? V.painel(diaPainel) : V[rota.view]();
+        if (rota.view === 'ajuda' && root.Help) root.Help.initialize();
       } catch (err) {
         console.error(err);
         cont.innerHTML = `<div class="vazio">${ic('alerta', 28)}<p>Não foi possível montar esta tela.</p><span>${esc(err.message)}</span></div>`;
@@ -197,13 +194,13 @@
   /* ---------- ações do app ---------- */
   App.acoes.menu = () => { const s = $('.shell'); if (s) s.classList.toggle('menu-aberto'); };
   App.acoes.tema = () => aplicarTema(temaAtual() === 'escuro' ? 'claro' : 'escuro');
-  App.acoes.sair = () => { E.sair(); history.replaceState(null, '', location.pathname); App.render(); };
-  App.acoes['login-demo'] = (el) => {
-    const f = $('form[data-form="login"]');
-    f.elements.email.value = el.dataset.email;
-    f.elements.senha.value = el.dataset.senha;
-    App.forms.login(f);
+  App.acoes.sair = async () => { if (E.usuarioAtual()?.remote && root.SchoolAuth) await root.SchoolAuth.logout(); else E.sair(); history.replaceState(null, '', location.pathname); App.render(); };
+  App.acoes['login-demo'] = async () => {
+    if (root.SchoolAuth) { await root.SchoolAuth.ready; if (root.SchoolAuth.configured) return; }
+    const u = E.estado().usuarios.find(x => x.perfil === 'gestor');
+    if (u) { E.entrar(u.email, u.senha); location.hash = '#/painel'; App.render(); toast('Demonstração aberta. Use apenas os dados fictícios.'); }
   };
+  App.acoes['painel-dia'] = (el) => { diaPainel = Number(el.dataset.dia); App.render({manterRolagem:true}); };
   App.acoes['simular-aula'] = () => simularHorario(9, 40, 'Relógio simulado para uma manhã de aulas. Use o relógio no topo para voltar ao horário real.');
   App.acoes['preset-relogio'] = (el) => simularHorario(Number(el.dataset.h), Number(el.dataset.m));
   App.acoes['relogio-real'] = () => { E.Relogio.real(); Modal.fechar(); App.render(); toast('Usando o horário real.'); };
@@ -238,8 +235,18 @@
     App.render();
     toast('Relógio simulado.');
   };
-  App.forms.login = (form) => {
+  App.forms.login = async (form) => {
     const fd = new FormData(form);
+    if (root.SchoolAuth) await root.SchoolAuth.ready;
+    if (root.SchoolAuth?.configured) {
+      const button = form.querySelector('[type="submit"]'); button.disabled = true;
+      try {
+        const u = await root.SchoolAuth.login(fd.get('email'), fd.get('senha'));
+        location.hash = '#/painel'; App.render(); toast(`Bem-vindo(a), ${U.primeiroNome(u.nome)}.`);
+      } catch (error) { const box = $('#login-erro'); if (box) box.textContent = error.message; }
+      finally { if (button.isConnected) button.disabled = false; }
+      return;
+    }
     const u = E.entrar(fd.get('email'), fd.get('senha'));
     if (!u) {
       $('#login-erro').textContent = 'E-mail ou senha incorretos. Confira os dados e tente de novo.';
